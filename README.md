@@ -1,141 +1,81 @@
-# Tray Counter
+# Vision Tray Counter
 
-Luồng mặc định hiện là **đếm tray theo code từ Excel, nhận trigger từ PLC**, theo thiết kế ngày 02/11/2026. Có quản lý tổng theo code, phát hiện lẫn mã/lowconf, handshake BUSY/DONE/RESULT/HEARTBEAT, đếm lại có lịch sử, lưu SQLite/PNG và xuất báo cáo Excel.
+A Windows desktop prototype for **vision-based tray counting and product-code verification**. It combines Excel order planning, camera acquisition, ONNX-based detection, a PyQt5 interface and a simulated PLC handshake.
 
-```powershell
-pip install -r requirements.txt
-python main.py
+[Tiếng Việt — Hướng dẫn gốc](README.vi.md) · [Detailed tray counter guide](tray_counter/README.md)
+
+## What it does
+
+- Imports daily product codes and quantities from an Excel plan.
+- Selects a product-specific model and detects target, foreign or low-confidence items in a tray.
+- Records tray counts, operator actions, recount history and code-level quantity reconciliation.
+- Saves PNG evidence and SQLite records; exports Orders, Trays and Events to Excel.
+- Supports simulated camera/PLC workflows for development and provides an adapter interface for future real PLC integration.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Excel plan] --> B[Code and order manager]
+    B --> C[Registry and ONNX model]
+    D[Camera] --> E[Inspection worker]
+    F[SimPLC trigger] --> E
+    C --> E
+    E --> G[Tray verification and count]
+    G --> H[SQLite and image evidence]
+    H --> I[Excel report]
+    G --> J[SimPLC result]
 ```
 
-Xem [hướng dẫn đếm tray](tray_counter/README.md) để cấu hình registry/model, Excel, camera, SimPLC và chạy kiểm thử. Cấu hình mới ở `tray_counter/config/settings.yaml`. Hiện dùng SimPLC trong khi chờ chốt giao thức/địa chỉ PLC thật; cần model target/other đã huấn luyện theo code để đếm ảnh sản phẩm.
+## Quick start (Windows)
 
-## Chỉnh giao diện bằng Qt Designer
-
-Mở [tray_counter/app/main_window.ui](tray_counter/app/main_window.ui) bằng Qt Designer (PyQt5 / Qt 5):
-
-```powershell
-designer tray_counter/app/main_window.ui
-```
-
-Sửa bố cục, chữ, màu, font hoặc kích thước rồi lưu và chạy lại `python main.py`. Ứng dụng đọc trực tiếp `.ui`, không cần chuyển sang file Python bằng `pyuic5`. Giữ nguyên `objectName` của các widget đang được chương trình sử dụng. Logic và kết nối nút nằm ở `tray_counter/app/main_window.py`; xem [hướng dẫn chi tiết](tray_counter/README.md#chỉnh-giao-diện-bằng-qt-designer).
-
-Các mục dưới đây mô tả **chế độ kiểm tape cũ**, mở bằng `python main.py --legacy`.
-
-## Chức năng chính
-
-- Kết nối camera HIK, SODA/Basler hoặc webcam.
-- Điều khiển đèn qua cổng serial.
-- Nhận trigger qua TCP hoặc COM.
-- Phát hiện đối tượng bằng mô hình Ultralytics YOLO.
-- Thiết lập vùng kiểm tra trực tiếp trên giao diện.
-- Lưu kết quả kiểm tra vào SQLite và ảnh log theo ngày.
-- Tự động quản lý dung lượng ảnh log.
-- Chế độ `BYPASS`: vẫn chụp và lưu ảnh, bỏ qua model và trả kết quả `OK`.
-- Đóng gói ứng dụng Windows bằng PyInstaller.
-
-## Yêu cầu
-
-- Windows 10/11.
-- Python 3.11 được khuyến nghị.
-- Driver/SDK của camera tương ứng nếu sử dụng camera công nghiệp.
-- Thiết bị camera, bộ điều khiển đèn và PLC phù hợp với cấu hình triển khai.
-
-## Cài đặt
-
-Tạo môi trường ảo và cài thư viện:
+Python 3.11 is recommended. From the repository root:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-Nếu PowerShell chặn script kích hoạt môi trường, có thể chạy trực tiếp:
-
-```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
 ```
 
-## Chạy chương trình
+Use the default tray counting mode for new development. The legacy tape-inspection UI is a separate mode:
 
 ```powershell
-python main.py --legacy
+.\.venv\Scripts\python.exe main.py --legacy
 ```
 
-Cấu hình mặc định nằm tại:
+For the current tray workflow, start with SimCamera and SimPLC. The model registry is initially empty: register a compatible trained ONNX model and configure the required classes before expecting product counts. Refer to the [model contract and configuration guide](tray_counter/README.md).
 
-```text
-Settings/ModelSettings/Default/config.json
-```
+## Configuration
 
-Các model AI nằm trong `res/ModelAI/`. Tên model được chọn trong file cấu hình phải tồn tại trong thư mục này.
+- [settings.yaml](tray_counter/config/settings.yaml): paths, camera settings and operational options.
+- [registry.example.json](tray_counter/config/registry.example.json): example per-code/shared model registry.
+- [main_window.ui](tray_counter/app/main_window.ui): Qt Designer form loaded at runtime; preserve the controller's widget object names.
 
-## Chế độ BYPASS
+An actual camera SDK/driver is required for the corresponding industrial camera. Confirm the transport, address map, timeouts and safety interlocks before connecting real PLC equipment. The current application does **not** control conveyor mechanics.
 
-`BYPASS` chỉ nên được sử dụng khi bảo trì hoặc kiểm tra thiết bị. Với mỗi trigger hợp lệ, hệ thống sẽ:
+## Repository structure
 
-1. Bật đèn và chụp ảnh bình thường.
-2. Lưu ảnh gốc vào `ImageCapture/YYYY_MM_DD/`.
-3. Bỏ qua bước chạy model.
-4. Trả kết quả `OK`.
-5. Ghi kết quả `BYPASS_OK` và lưu ảnh vào thư mục Image Logs.
+| Path | Purpose |
+| --- | --- |
+| [tray_counter/](tray_counter/) | Default tray UI, counting, models, order management and simulator |
+| [app/](app/) | Shared metadata and legacy inspection application |
+| [hardware/](hardware/) | Camera and hardware adapters |
+| [data/](data/) | Legacy data utilities |
+| [res/](res/) | UI resources and legacy model resources |
+| [tests/](tests/) | Software and simulator tests |
+| [main.py](main.py) | Application entry point |
 
-## Dữ liệu phát sinh khi chạy
-
-Các mục sau được tạo tự động và không được đưa lên GitHub:
-
-- `ImageCapture/`: ảnh gốc từ camera.
-- `Log_Vision/`: log hệ thống và ảnh kết quả kiểm tra.
-- `database.db`: cơ sở dữ liệu SQLite.
-- `build/`, `dist/`: kết quả đóng gói PyInstaller.
-- `.venv/`, `__pycache__/`, `.pytest_cache/`: môi trường và cache cục bộ.
-
-## Chạy kiểm thử
+## Tests and packaging
 
 ```powershell
-pip install pytest
+python -m pip install -r requirements-dev.txt
 python -m pytest tests -q
 ```
 
-## Đóng gói ứng dụng
+The Windows build uses [main.spec](main.spec) and [requirements-build.txt](requirements-build.txt). See the [Vietnamese guide](README.vi.md) for packaging instructions.
 
-Cài bộ thư viện build đã được cố định phiên bản:
+## Scope and deployment
 
-```powershell
-pip install -r requirements-build.txt
-```
+This repository implements a prototype; actual model accuracy, real PLC communication and line cycle time require separate validation with representative products and hardware. A legacy BYPASS mode deliberately skips inference and is only for controlled maintenance/testing, not evidence of a successful inspection.
 
-Tạo bộ chạy Windows:
-
-```powershell
-python -m PyInstaller --clean --noconfirm main.spec
-```
-
-Kết quả được tạo tại `dist/TrayCounter/TrayCounter.exe`. File `tray_counter/app/main_window.ui` được chép cạnh bản chạy để tiếp tục chỉnh bằng Qt Designer; lưu rồi mở lại ứng dụng để áp dụng.
-
-## Cấu trúc dự án
-
-```text
-tray_counter/        Luồng đếm tray, model, cấu hình và giao diện .ui chính
-app/                 Metadata chung và giao diện/controller kiểm tape cũ
-data/                Ghi log, cấu hình JSON và cơ sở dữ liệu
-hardware/            Camera, TCP/COM và bộ điều khiển đèn
-res/                  Model AI, biểu tượng, stylesheet và tài nguyên UI
-Settings/             Cấu hình model/phần cứng
-tests/                Kiểm thử tự động
-main.py               Điểm khởi chạy chương trình
-main.spec             Cấu hình đóng gói PyInstaller
-requirements.txt      Danh sách thư viện Python
-```
-
-## Bảo mật
-
-Mật khẩu Teaching có thể được cấu hình khi triển khai bằng biến môi trường:
-
-```powershell
-$env:VPVA_TEACHING_PASSWORD = "mat-khau-cua-ban"
-python main.py --legacy
-```
-
-Không lưu mật khẩu, token hoặc thông tin nhạy cảm trực tiếp trong repository.
+Keep operator records, production images, real model/configuration files, passwords and runtime databases out of public commits. Manager and teaching passwords are provided via deployment environment variables; see the existing guides for setup.
