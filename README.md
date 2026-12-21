@@ -2,6 +2,10 @@
 
 A Windows desktop prototype for **vision-based tray counting and product-code verification**. It combines Excel order planning, camera acquisition, ONNX-based detection, a PyQt5 interface and a simulated PLC handshake.
 
+**Repository:** `vision-tray-counter`  
+**Technology:** Python, PyQt5, ONNX inference, Excel plans, camera and PLC adapters  
+**Visibility:** Public  
+
 [Tiếng Việt — Hướng dẫn gốc](README.vi.md) · [Detailed tray counter guide](tray_counter/README.md)
 
 ## What it does
@@ -27,7 +31,13 @@ flowchart LR
     G --> J[SimPLC result]
 ```
 
+## Project workflow
+
+Load plan → select product model → acquire image → count tray contents → compare target and observed counts → return result.
+
 ## Quick start (Windows)
+
+Use the GitHub **Code** menu to copy the current clone URL, clone the repository, and open its root folder. Follow the environment and project-specific instructions below.
 
 Python 3.11 is recommended. From the repository root:
 
@@ -79,3 +89,13 @@ The Windows build uses [main.spec](main.spec) and [requirements-build.txt](requi
 This repository implements a prototype; actual model accuracy, real PLC communication and line cycle time require separate validation with representative products and hardware. A legacy BYPASS mode deliberately skips inference and is only for controlled maintenance/testing, not evidence of a successful inspection.
 
 Keep operator records, production images, real model/configuration files, passwords and runtime databases out of public commits. Manager and teaching passwords are provided via deployment environment variables; see the existing guides for setup.
+
+## Verification checklist
+
+Validate known-quantity trays, empty trays, uncertain model outputs, plan mismatches and simulated PLC timeout. Hardware acceptance and timing need separate tests.
+
+These are recommended verification steps, not a claim that this README update executed builds, tests or device integration. Record the environment, inputs and observed results before relying on the project.
+
+## License and attribution
+
+No root-level license file was found during this review. Do not assume permission to redistribute; retain original credits and check licenses in nested projects, external libraries and assets.
